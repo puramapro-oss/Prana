@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 /**
- * PRANA — Icon generator (Pollinations API, no sharp dep).
+ * PRANA — Icon generator (Pollinations API).
  *
- * Pollinations supports width/height query params, so we ask the API directly
- * for each target size — no client-side resize, no native deps. Idempotent:
- * re-runs overwrite. Does NOT fail the build if Pollinations is down — we just
- * leave existing assets in place.
+ * Encode each response as a PNG of the requested dimensions. Keep the current
+ * artwork if the service or conversion fails.
  *
  * Web targets (public/icons/*):
  *   - icon-192.png    192×192
@@ -28,7 +26,8 @@
  *   node scripts/generate-icons.mjs --seed 42    # reproducible run
  */
 
-import { mkdir, writeFile } from "node:fs/promises"
+import { mkdir } from "node:fs/promises"
+import { writeTargetPng } from "./icon-asset.mjs"
 import { existsSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -98,8 +97,7 @@ async function downloadOne(target, attempt = 1) {
     if (res.status === 429) throw new Error("HTTP 429 (rate-limited)")
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const buf = Buffer.from(await res.arrayBuffer())
-    if (buf.byteLength < 1000) throw new Error("payload too small")
-    await writeFile(out, buf)
+    await writeTargetPng(out, buf, target.w, target.h)
     process.stdout.write(`OK ${(buf.byteLength / 1024).toFixed(0)} KB\n`)
     return true
   } catch (err) {
